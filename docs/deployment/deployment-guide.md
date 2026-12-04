@@ -194,9 +194,56 @@ Run in order against the deployed URLs. Record each result with the date, the UR
 
 A deployment is "verified" only when every row has a recorded result. Mark rows that could not be run as not verified rather than passed.
 
-## 8. Revision History
+## 8. Judge accounts for a demonstration environment
+
+A public demonstration needs sign-in details that are not the development seed. `supabase/seed/*.sql` publishes the password `dev-password-only` and refuses to run in staging or production, so it must not be used here. Create three accounts (two users and one administrator) with `backend/app/tools/judge_accounts.py` instead.
+
+**Preconditions:** migrations are applied to the target Supabase project (approval needed, section 5), the backend is deployed and healthy, and it runs with `SMS_PROVIDER_MODE=mock` and `AI_PROVIDER_MODE=mock`. The tool checks the SMS mode itself and stops before it requests any verification code if the backend reports live mode.
+
+**Run it** from `backend/` with the backend virtual environment. Set the variables in your own shell session only. Do not put them in a file in the repository.
+
+```powershell
+$env:API_BASE_URL = "https://api.example.com"
+$env:SUPABASE_URL = "https://<project-ref>.supabase.co"
+$env:SUPABASE_SERVICE_ROLE_KEY = "<from the Supabase dashboard>"
+$env:DATABASE_URL = "<the backend's DATABASE_URL>"
+$env:JUDGE_USER1_EMAIL = "..."; $env:JUDGE_USER1_PASSWORD = "..."   # at least 12 characters
+$env:JUDGE_USER2_EMAIL = "..."; $env:JUDGE_USER2_PASSWORD = "..."
+$env:JUDGE_ADMIN_EMAIL = "..."; $env:JUDGE_ADMIN_PASSWORD = "..."
+.\.venv\Scripts\python.exe -m app.tools.judge_accounts          # dry run, changes nothing
+.\.venv\Scripts\python.exe -m app.tools.judge_accounts --yes    # applies
+```
+
+| Variable | Notes |
+|---|---|
+| `JUDGE_*_EMAIL` | Must be addresses you control or that can receive nothing important. Accounts are created already confirmed, so no email is sent. |
+| `JUDGE_*_PASSWORD` | At least 12 characters, all three different, not a published development password. Generate them with a password manager. |
+| `JUDGE_USER1_MOBILE`, `JUDGE_USER2_MOBILE` | Optional. Fictional E.164 numbers, default `+12025550111` and `+12025550112`. Verified through the simulated inbox. Nothing is texted. |
+
+**What it creates:** `judge_one` and `judge_two` (profiles finished, simulated mobile numbers verified, contacts of each other, a two-message fictional conversation) and `judge_admin` (administrator role). It is safe to run again: data is kept, and the passwords are reset to the values in the environment, which is how you rotate them. The tool itself adds no audit-log entry for the role change, which is a direct database update. Record it in your own notes.
+
+### 8.1 Load the demo data
+
+Without data the judge administrator's dashboard is nearly empty. After the accounts exist, run `supabase/seed/hosted/judge_demo_data.sql` **once** in the Supabase SQL editor (as the project owner). Do **not** run `supabase/seed/01_dev_seed.sql`, `02_demo_data.sql` or `supabase/tools/reset_dev_data.sql` on this project. They create accounts with the published password `dev-password-only`, and their environment guard does not stop them, because Supabase leaves `app.environment` unset and the files treat unset as `development`.
+
+| What it adds | Detail |
+|---|---|
+| 17 fictional people | `demo03` to `demo19` at `@demo.chikka.test`, **no password**, so nobody can sign in as them. Two await email confirmation and one is suspended |
+| For the judge accounts | Contacts, a "Family" group, Chikka conversations, simulated SMS in every delivery state (retries and one permanent failure included), simulated credit activity, notifications, and two contact requests waiting to be accepted |
+| For the administrator | SMS monitoring rows, unrouted replies, failed callbacks, opt-outs, AI usage, three reports (open, actioned, dismissed) and an audit trail |
+
+It does not change the judge accounts' passwords, roles, profiles or mobile numbers. It stops with a message if the judge accounts do not exist, if the public-password dev accounts are present, or if it has already run. It is not idempotent and this file does not undo it. To reload, delete the `@demo.chikka.test` users in Supabase (Authentication, Users), which removes their data through the foreign keys, or start from a fresh project. Judge One's simulated SMS history uses a few demo credits, so the balance will be slightly under the starting 50.00.
+
+Tested against the real schema in the flow suite (inside a rolled-back transaction), not yet on a hosted Supabase project. Check the three sign-ins and the admin dashboard by hand afterwards.
+
+**After judging:** remove the three accounts (Supabase Authentication, Users) or rotate their passwords. The tool does not delete anything.
+
+**Limits:** the Supabase Auth admin calls (`POST` and `PUT /auth/v1/admin/users`, `GET /auth/v1/admin/users`) are tested against a mock transport, not a hosted project. Run the dry run, then `--yes`, and check the three sign-ins by hand. The `judge_one`, `judge_two` and `judge_admin` usernames must be free in the target database.
+
+## 9. Revision History
 
 | Version | Date | Notes |
 |---|---|---|
 | 1.0 | November 2026 | Initial draft (architect) |
 | 2.0 | November 2026 | Rewritten for the implemented system: one worker, same-site domains, preflight, real vercel.json, smoke tests. Replaces the stale Dockerfile (`main:app`, two workers), CSP and `/health` examples |
+| 2.1 | December 2026 | Added section 8, judge accounts for a demonstration environment |
