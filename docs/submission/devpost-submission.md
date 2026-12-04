@@ -280,7 +280,7 @@ Capture at 1440×900 with fictional users only. Put files in `docs/submission/sc
 | 9 | `09-delivery-tracking.png` | SMS message detail | Status history with timestamps. Capture one `delivered` and, separately, one `failed` (fictional number `+12025550101`) with the refund line |
 | 10 | `10-admin-dashboard.png` | Admin overview and SMS administration | Delivery monitoring and the country capability table with the Philippines row |
 
-A Playwright script can capture 2 to 10 from the local test stack. I have not written it, and I can if you want one.
+Run `npm run screenshots` in `frontend/` to regenerate all of them from the local simulation stack (`frontend/e2e/screenshots.capture.ts`). The script produces 13 images. Shots 9 and 10 are split into `09-delivery-tracking` and `10-delivery-failed`, `10-admin-dashboard` becomes `11-admin-dashboard` plus `12-country-capabilities`, and `13-ai-assisted-composer` is added. There is no per-message status history view, so shot 9 is the thread showing "Delivered" with the simulated note.
 
 ## 7. Final submission review
 

@@ -84,7 +84,9 @@ alter table public.profiles validate constraint ck_profiles_avatar_path;
 
 ### Seed data
 
-`supabase/seed/` is for development only. Do not run it on staging or production. The reference data the app needs (countries, system settings) comes from migration `20261110000013_reference_data.sql`.
+`supabase/seed/*.sql` (`01_dev_seed.sql`, `02_demo_data.sql`) and `supabase/tools/reset_dev_data.sql` are for development only. Do not run them on staging or production: they use the published password `dev-password-only`, and their `app.environment` guard does not stop them on Supabase, where that setting is normally unset. The reference data the app needs (countries, system settings) comes from migration `20261110000013_reference_data.sql`.
+
+For a public demonstration, use `supabase/seed/hosted/judge_demo_data.sql` instead, after creating the judge accounts. See [deployment-guide.md](deployment-guide.md) section 8.
 
 ## 4. Verifying RLS and database permissions
 
